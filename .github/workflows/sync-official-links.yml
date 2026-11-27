@@ -21,7 +21,9 @@ permissions:
 jobs:
   sync-links:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
+    env:
+      PYTHONUNBUFFERED: "1"
 
     steps:
       - name: Checkout repository
@@ -35,9 +37,9 @@ jobs:
       - name: Run Official Links Sync
         run: |
           if [ "${{ github.event.inputs.force_refresh }}" = "true" ]; then
-            python3 scripts/sync_official_links.py --force
+            python3 -u scripts/sync_official_links.py --force
           else
-            python3 scripts/sync_official_links.py
+            python3 -u scripts/sync_official_links.py
           fi
 
       - name: Commit and push updated data

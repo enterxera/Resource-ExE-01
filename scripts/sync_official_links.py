@@ -454,6 +454,9 @@ def chunked(items: list[Any], size: int) -> list[list[Any]]:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)
+
     parser = argparse.ArgumentParser(description="Sync anime official links")
     parser.add_argument("--limit", type=int, default=0, help="Limit total anime processed (for testing)")
     parser.add_argument("--force", action="store_true", help="Re-fetch all anime from AniList")
@@ -486,6 +489,8 @@ def main() -> int:
         if mal_id is None:
             continue
         mal_id = int(mal_id)
+        if mal_id in source_by_mal:
+            continue
         anilist_id = int(item["anilist_id"]) if item.get("anilist_id") else None
         source_by_mal[mal_id] = item
 
@@ -533,9 +538,17 @@ def main() -> int:
         elif wd:
             updated_records[key] = merge_record(mal_id, al_id, meta, wd, None, None)
 
-    al_id_to_mal = {al_id: mal_id for mal_id, al_id in to_fetch_by_al}
-    al_batches = chunked([al_id for _, al_id in to_fetch_by_al], 50)
-    mal_batches = chunked(to_fetch_by_mal, 50)
+    al_id_to_mals: dict[int, list[int]] = {}
+    unique_al_ids: list[int] = []
+    for mal_id, al_id in to_fetch_by_al:
+        if al_id not in al_id_to_mals:
+            al_id_to_mals[al_id] = []
+            unique_al_ids.append(al_id)
+        if mal_id not in al_id_to_mals[al_id]:
+            al_id_to_mals[al_id].append(mal_id)
+
+    al_batches = chunked(unique_al_ids, 50)
+    mal_batches = chunked(list(dict.fromkeys(to_fetch_by_mal)), 50)
     total_batches = len(al_batches) + len(mal_batches)
     done_batches = 0
 
@@ -547,34 +560,39 @@ def main() -> int:
         for m in media_list:
             al_id = int(m["id"])
             returned_al_ids.add(al_id)
-            mal_id = al_id_to_mal.get(al_id) or (int(m["idMal"]) if m.get("idMal") else None)
-            if not mal_id or mal_id not in source_by_mal:
-                continue
-            meta = source_by_mal[mal_id]
-            wd = wd_by_mal.get(mal_id) or wd_by_al.get(al_id)
+            target_mals = list(al_id_to_mals.get(al_id, []))
+            if not target_mals and m.get("idMal"):
+                target_mals = [int(m["idMal"])]
             al_norm = normalize_anilist_links(m)
-            updated_records[str(mal_id)] = merge_record(
-                mal_id, al_id, meta, wd, al_norm, updated_records.get(str(mal_id))
-            )
+            for mal_id in target_mals:
+                if mal_id not in source_by_mal:
+                    continue
+                meta = source_by_mal[mal_id]
+                wd = wd_by_mal.get(mal_id) or wd_by_al.get(al_id)
+                updated_records[str(mal_id)] = merge_record(
+                    mal_id, al_id, meta, wd, al_norm, updated_records.get(str(mal_id))
+                )
 
         # Mark queried IDs with no AniList response as checked so we don't loop forever
         for al_id in batch:
             if al_id not in returned_al_ids:
-                mal_id = al_id_to_mal[al_id]
-                meta = source_by_mal[mal_id]
-                wd = wd_by_mal.get(mal_id) or wd_by_al.get(al_id)
-                updated_records[str(mal_id)] = merge_record(
-                    mal_id,
-                    al_id,
-                    meta,
-                    wd,
-                    {"official_sites": [], "social_links": {}, "streaming_links": []},
-                    updated_records.get(str(mal_id)),
-                )
+                for mal_id in al_id_to_mals.get(al_id, []):
+                    meta = source_by_mal[mal_id]
+                    wd = wd_by_mal.get(mal_id) or wd_by_al.get(al_id)
+                    updated_records[str(mal_id)] = merge_record(
+                        mal_id,
+                        al_id,
+                        meta,
+                        wd,
+                        {"official_sites": [], "social_links": {}, "streaming_links": []},
+                        updated_records.get(str(mal_id)),
+                    )
 
+        if done_batches % 10 == 0 or done_batches == total_batches:
+            print(f"      Progress: {done_batches}/{total_batches} batches synced.")
         if done_batches % 25 == 0 or done_batches == total_batches:
-            print(f"      Progress: {done_batches}/{total_batches} batches synced. Saving checkpoint ...")
-            save_outputs(updated_records, len(source_list))
+            print(f"      Saving checkpoint ({len(updated_records):,} records) ...")
+            save_outputs(updated_records, len(source_by_mal))
 
     for batch in mal_batches:
         done_batches += 1
@@ -610,12 +628,14 @@ def main() -> int:
                     updated_records.get(str(mal_id)),
                 )
 
+        if done_batches % 10 == 0 or done_batches == total_batches:
+            print(f"      Progress: {done_batches}/{total_batches} batches synced.")
         if done_batches % 25 == 0 or done_batches == total_batches:
-            print(f"      Progress: {done_batches}/{total_batches} batches synced. Saving checkpoint ...")
-            save_outputs(updated_records, len(source_list))
+            print(f"      Saving checkpoint ({len(updated_records):,} records) ...")
+            save_outputs(updated_records, len(source_by_mal))
 
     print("[4/4] Writing final dataset & stats ...")
-    save_outputs(updated_records, len(source_list))
+    save_outputs(updated_records, len(source_by_mal))
     print("      Done.")
     return 0
 
