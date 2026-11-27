@@ -313,7 +313,7 @@ export default function App() {
               </p>
             </div>
             <div className="text-xs font-mono text-zinc-400 tabular-nums">
-              5 files · official-links-repo/
+              5 workflow &amp; data files · root/
             </div>
           </div>
 

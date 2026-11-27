@@ -1,8 +1,8 @@
-import readmeContent from '../../official-links-repo/README.md?raw';
-import gitignoreContent from '../../official-links-repo/.gitignore?raw';
-import workflowContent from '../../official-links-repo/.github/workflows/sync-official-links.yml?raw';
-import pythonScriptContent from '../../official-links-repo/scripts/sync_official_links.py?raw';
-import gitkeepContent from '../../official-links-repo/data/.gitkeep?raw';
+import readmeContent from '../../README.md?raw';
+import gitignoreContent from '../../.gitignore?raw';
+import workflowContent from '../../.github/workflows/sync-official-links.yml?raw';
+import pythonScriptContent from '../../scripts/sync_official_links.py?raw';
+import gitkeepContent from '../../data/.gitkeep?raw';
 
 export interface RepoFileItem {
   path: string;
@@ -38,7 +38,7 @@ export const REPO_FILES: RepoFileItem[] = [
     path: '.gitignore',
     label: '.gitignore',
     language: 'Text',
-    summary: 'Ignores Python cache and temporary checkpoint artifacts',
+    summary: 'Ignores node_modules, dist, Python cache, and temporary checkpoint artifacts',
     content: gitignoreContent,
   },
   {

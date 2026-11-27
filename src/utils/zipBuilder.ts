@@ -42,7 +42,7 @@ export function buildZipBlob(entries: ZipEntryInput[]): Blob {
     lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
     lv.setUint16(8, 0, true); // STORE (no compression)
     lv.setUint16(10, 0, true);
-    lv.setUint16(12, 0, true);
+    lv.setUint16(12, 0x0021, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, dataBytes.length, true);
     lv.setUint32(22, dataBytes.length, true);
@@ -61,7 +61,7 @@ export function buildZipBlob(entries: ZipEntryInput[]): Blob {
     cv.setUint16(8, 0x0800, true);
     cv.setUint16(10, 0, true);
     cv.setUint16(12, 0, true);
-    cv.setUint16(14, 0, true);
+    cv.setUint16(14, 0x0021, true);
     cv.setUint32(16, crc, true);
     cv.setUint32(20, dataBytes.length, true);
     cv.setUint32(24, dataBytes.length, true);
